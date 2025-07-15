@@ -3,7 +3,9 @@ package com.smsmode.media.service.impl;
 import com.smsmode.media.dao.service.MediaDaoService;
 import com.smsmode.media.dao.specification.MediaSpecification;
 import com.smsmode.media.exception.InternalServerException;
+import com.smsmode.media.exception.ResourceNotFoundException;
 import com.smsmode.media.exception.enumeration.InternalServerExceptionTitleEnum;
+import com.smsmode.media.exception.enumeration.ResourceNotFoundExceptionTitleEnum;
 import com.smsmode.media.mapper.MediaMapper;
 import com.smsmode.media.model.MediaModel;
 import com.smsmode.media.resource.media.MediaGetResource;
@@ -12,16 +14,24 @@ import com.smsmode.media.service.StorageService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.io.FileUtils;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.util.ObjectUtils;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.core.io.Resource;
 
+import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -36,6 +46,9 @@ public class MediaServiceImpl implements MediaService {
     private final MediaDaoService mediaDaoService;
     private final MediaMapper mediaMapper;
     private final StorageService storageService;
+
+    @Value("${file.upload.media}")
+    private String mediaUploadBasePath;
 
     @Override
     @Transactional
@@ -139,4 +152,52 @@ public class MediaServiceImpl implements MediaService {
 
         return mediaModel;
     }
+
+
+    @Override
+    public ResponseEntity<Resource> getMediaFile(String mediaId) {
+        MediaModel media = mediaDaoService.findOneBy(MediaSpecification.withIdEqual(mediaId));
+
+        if (media == null || media.getFilePath() == null) {
+            throw new ResourceNotFoundException(
+                    ResourceNotFoundExceptionTitleEnum.MEDIA_NOT_FOUND,
+                    "No image found for media ID: " + mediaId);
+        }
+
+        // Combine base path with relative file path stored in DB
+        String imagePath = mediaUploadBasePath + "/" + media.getFilePath();
+        File file = new File(imagePath);
+
+        if (file.exists()) {
+            log.debug("File exists: {}", imagePath);
+            Resource resource;
+            try {
+                byte[] bytes = FileUtils.readFileToByteArray(file);
+                resource = new InputStreamResource(new ByteArrayInputStream(bytes));
+            } catch (IOException e) {
+                log.debug("Failed to convert file to byte stream: {}", imagePath, e);
+                throw new InternalServerException(
+                        InternalServerExceptionTitleEnum.FILE_UPLOAD,
+                        "An error occurred while converting the file to a byte stream.");
+            }
+
+            String contentType;
+            try {
+                contentType = Files.probeContentType(file.toPath());
+            } catch (IOException e) {
+                contentType = "application/octet-stream";
+            }
+
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_TYPE, contentType)
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=" + media.getFileName())
+                    .header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, HttpHeaders.CONTENT_DISPOSITION)
+                    .body(resource);
+        } else {
+            throw new ResourceNotFoundException(
+                    ResourceNotFoundExceptionTitleEnum.MEDIA_NOT_FOUND,
+                    "Stored image file does not exist on disk for media ID: " + mediaId);
+        }
+    }
+
 }

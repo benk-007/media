@@ -1,6 +1,7 @@
 package com.smsmode.media.controller;
 
 import com.smsmode.media.resource.media.MediaGetResource;
+import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
@@ -38,4 +39,8 @@ public interface MediaController {
     ResponseEntity<Page<MediaGetResource>> getAllMedia(
             @RequestParam(value = "search", required = false) String search,
             Pageable pageable);
+
+    @GetMapping("/{mediaId}/file")
+    ResponseEntity<Resource> getMediaFile(@PathVariable("mediaId") String mediaId);
+
 }

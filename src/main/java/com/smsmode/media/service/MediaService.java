@@ -1,6 +1,7 @@
 package com.smsmode.media.service;
 
 import com.smsmode.media.resource.media.MediaGetResource;
+import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
@@ -27,4 +28,6 @@ public interface MediaService {
      * Get all media files with pagination and optional search.
      */
     ResponseEntity<Page<MediaGetResource>> getAllMedia(String search, Pageable pageable);
+
+    ResponseEntity<Resource> getMediaFile(String mediaId);
 }
