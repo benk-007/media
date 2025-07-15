@@ -22,4 +22,6 @@ public interface StorageService {
      * Generate relative path for database storage.
      */
     String generateRelativePath(MediaModel media, String customPath);
+
+    void deleteFile(String path);
 }

@@ -30,4 +30,6 @@ public interface MediaService {
     ResponseEntity<Page<MediaGetResource>> getAllMedia(String search, Pageable pageable);
 
     ResponseEntity<Resource> getMediaFile(String mediaId);
+
+    ResponseEntity<Void> removeById(String mediaId);
 }

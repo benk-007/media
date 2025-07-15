@@ -13,7 +13,7 @@ import java.util.List;
 /**
  * REST Controller for Media operations.
  */
-@RequestMapping("/media")
+@RequestMapping("/medias")
 public interface MediaController {
 
     /**
@@ -42,5 +42,8 @@ public interface MediaController {
 
     @GetMapping("/{mediaId}/file")
     ResponseEntity<Resource> getMediaFile(@PathVariable("mediaId") String mediaId);
+
+    @DeleteMapping("/{mediaId}")
+    ResponseEntity<Void> deleteMediaById(@PathVariable String mediaId);
 
 }

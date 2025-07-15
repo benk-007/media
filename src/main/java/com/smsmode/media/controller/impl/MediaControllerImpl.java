@@ -41,4 +41,9 @@ public class MediaControllerImpl implements MediaController {
     public ResponseEntity<Resource> getMediaFile(String mediaId) {
         return mediaService.getMediaFile(mediaId);
     }
+
+    @Override
+    public ResponseEntity<Void> deleteMediaById(String mediaId){
+        return mediaService.removeById(mediaId);
+    }
 }

@@ -95,4 +95,20 @@ public class StorageServiceImpl implements StorageService {
         return relativePath;
     }
 
+    @Override
+    public void deleteFile(String path) {
+        File file = new File(path);
+
+        if (file.exists()) {
+            boolean deleted = file.delete();
+            if (deleted) {
+                log.info("File: '{}' delete successfully.", path);
+            } else {
+                log.warn("File: '{}' deletion failed.", path);
+            }
+        } else {
+            log.warn("File: '{}' does not exists.", path);
+        }
+    }
+
 }

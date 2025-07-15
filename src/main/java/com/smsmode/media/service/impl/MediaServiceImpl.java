@@ -200,4 +200,19 @@ public class MediaServiceImpl implements MediaService {
         }
     }
 
+    @Override
+    public ResponseEntity<Void> removeById(String mediaId) {
+        if (mediaDaoService.existsBy(MediaSpecification.withIdEqual(mediaId))) {
+            MediaModel media = mediaDaoService.findOneBy(MediaSpecification.withIdEqual(mediaId));
+            String mediaPath = mediaUploadBasePath + "/" + media.getFilePath();
+            storageService.deleteFile(mediaPath);
+            mediaDaoService.deleteBy(MediaSpecification.withIdEqual(mediaId));
+            return ResponseEntity.noContent().build();
+        }else{
+            throw new ResourceNotFoundException(
+                    ResourceNotFoundExceptionTitleEnum.MEDIA_NOT_FOUND,
+                    "No image found with the specified criteria");
+        }
+    }
+
 }
