@@ -22,9 +22,6 @@ import org.springframework.beans.factory.annotation.Autowired;
         nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
 public abstract class MediaMapper {
 
-    @Autowired
-    private StorageService storageService;  // ← Injecter le service
-
     /**
      * Maps MediaModel to MediaGetResource for retrieval.
      */
@@ -41,6 +38,5 @@ public abstract class MediaMapper {
     @AfterMapping
     public void afterModelToGetResource(MediaModel mediaModel, @MappingTarget MediaGetResource mediaGetResource) {
         mediaGetResource.setAudit(this.modelToAuditResource(mediaModel));
-        mediaGetResource.setFilePath(mediaModel.getFilePath());
     }
 }

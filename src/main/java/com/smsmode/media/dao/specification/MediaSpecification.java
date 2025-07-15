@@ -20,14 +20,4 @@ public class MediaSpecification {
             return criteriaBuilder.like(criteriaBuilder.lower(root.get(MediaModel_.fileName)), likePattern);
         };
     }
-
-    public static Specification<MediaModel> withType(String type) {
-        return (root, query, criteriaBuilder) ->
-                criteriaBuilder.equal(root.get(MediaModel_.type), type);
-    }
-
-    public static Specification<MediaModel> withExtension(String extension) {
-        return (root, query, criteriaBuilder) ->
-                criteriaBuilder.equal(root.get(MediaModel_.extension), extension);
-    }
 }

@@ -73,14 +73,14 @@ public class MediaServiceImpl implements MediaService {
                     mediaModel = mediaDaoService.save(mediaModel);
 
                     // 2. Générer le chemin relatif pour stockage en BD
-                    String relativePath = storageService.generateRelativePath(mediaModel, filePath);
+                    String relativePath = storageService.generatePath(mediaModel, filePath, true);
 
                     // 3. Mettre à jour le filePath dans le modèle
                     mediaModel.setFilePath(relativePath);  // ← Stocker le relativePath
                     mediaModel = mediaDaoService.save(mediaModel);
 
                     // 4. Générer le chemin de stockage complet
-                    String fullStoragePath = storageService.generateMediaPath(mediaModel, filePath);
+                    String fullStoragePath = storageService.generatePath(mediaModel, filePath, false);
 
                     // 5. Sauvegarder le fichier physique
                     String savedFileName = storageService.storeFile(fullStoragePath, file.getInputStream());

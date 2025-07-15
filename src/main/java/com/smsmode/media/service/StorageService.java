@@ -14,14 +14,9 @@ public interface StorageService {
     String storeFile(String path, InputStream inputStream);
 
     /**
-     * Generate the complete storage path for a media file.
+     * Generate path for a media file.
      */
-    String generateMediaPath(MediaModel media, String customPath);
-
-    /**
-     * Generate relative path for database storage.
-     */
-    String generateRelativePath(MediaModel media, String customPath);
+    String generatePath(MediaModel media, String customPath, boolean isRelative);
 
     void deleteFile(String path);
 }
