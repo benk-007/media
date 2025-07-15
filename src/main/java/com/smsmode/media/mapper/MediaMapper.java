@@ -4,9 +4,10 @@ import com.smsmode.media.model.MediaModel;
 import com.smsmode.media.model.base.AbstractBaseModel;
 import com.smsmode.media.resource.common.AuditGetResource;
 import com.smsmode.media.resource.media.MediaGetResource;
-import com.smsmode.media.resource.media.MediaPatchResource;
+import com.smsmode.media.service.StorageService;
 import lombok.extern.slf4j.Slf4j;
 import org.mapstruct.*;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Mapper for Media entity and resources.
@@ -18,21 +19,16 @@ import org.mapstruct.*;
 @Mapper(
         componentModel = "spring",
         collectionMappingStrategy = CollectionMappingStrategy.ADDER_PREFERRED,
-        nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE,
-        uses = {ResourceRefMapper.class})
+        nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
 public abstract class MediaMapper {
+
+    @Autowired
+    private StorageService storageService;  // ← Injecter le service
 
     /**
      * Maps MediaModel to MediaGetResource for retrieval.
      */
-    @Mapping(source = "resourceRef.resourceId", target = "resourceId")
-    @Mapping(source = "resourceRef.serviceType", target = "serviceType")
     public abstract MediaGetResource modelToGetResource(MediaModel mediaModel);
-
-    /**
-     * Maps MediaPatchResource to MediaModel for partial updates.
-     */
-    public abstract MediaModel patchResourceToModel(MediaPatchResource mediaPatchResource, @MappingTarget MediaModel mediaModel);
 
     /**
      * Maps AbstractBaseModel to AuditGetResource for audit information.
@@ -45,5 +41,6 @@ public abstract class MediaMapper {
     @AfterMapping
     public void afterModelToGetResource(MediaModel mediaModel, @MappingTarget MediaGetResource mediaGetResource) {
         mediaGetResource.setAudit(this.modelToAuditResource(mediaModel));
+        mediaGetResource.setFilePath(mediaModel.getFilePath());
     }
 }

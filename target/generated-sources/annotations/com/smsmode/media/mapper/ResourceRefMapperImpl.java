@@ -1,6 +1,5 @@
 package com.smsmode.media.mapper;
 
-import com.smsmode.media.model.ResourceRefModel;
 import com.smsmode.media.model.base.AbstractBaseModel;
 import com.smsmode.media.resource.common.AuditGetResource;
 import com.smsmode.media.resource.resourceref.ResourceRefGetResource;

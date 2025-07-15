@@ -16,11 +16,7 @@ public enum ResourceNotFoundExceptionTitleEnum implements BaseExceptionEnum {
     /**
      * Resource not found exception title: Unit not found.
      */
-    MEDIA_NOT_FOUND("MED_RNF_ERR_1"),
-    RESOURCE_REF_NOT_FOUND("MED_RNF_ERR_2");
-
-
-
+    MEDIA_NOT_FOUND("MED_RNF_ERR_1");
 
     private final String code;
 
