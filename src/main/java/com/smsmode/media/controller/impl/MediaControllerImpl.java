@@ -28,8 +28,12 @@ public class MediaControllerImpl implements MediaController {
     }
 
     @Override
-    public ResponseEntity<MediaGetResource> getMediaById(String mediaId) {
-        return mediaService.getMediaById(mediaId);
+    public ResponseEntity<?> getMedia(String mediaId, boolean file) {
+        if (file) {
+            return mediaService.getMediaFile(mediaId);
+        } else {
+            return mediaService.getMediaById(mediaId);
+        }
     }
 
     @Override
@@ -37,10 +41,6 @@ public class MediaControllerImpl implements MediaController {
         return mediaService.getAllMedia(search, pageable);
     }
 
-    @Override
-    public ResponseEntity<Resource> getMediaFile(String mediaId) {
-        return mediaService.getMediaFile(mediaId);
-    }
 
     @Override
     public ResponseEntity<Void> deleteMediaById(String mediaId){

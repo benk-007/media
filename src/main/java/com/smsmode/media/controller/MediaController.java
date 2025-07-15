@@ -27,10 +27,11 @@ public interface MediaController {
             @RequestParam("files") MultipartFile[] files);
 
     /**
-     * Get media information by ID.
+     * Get media by ID.
      */
     @GetMapping("/{mediaId}")
-    ResponseEntity<MediaGetResource> getMediaById(@PathVariable("mediaId") String mediaId);
+    ResponseEntity<?> getMedia(@PathVariable("mediaId") String mediaId,
+                               @RequestParam(value = "file", defaultValue = "false") boolean file);
 
     /**
      * Get all media files with pagination and optional search.
@@ -39,9 +40,6 @@ public interface MediaController {
     ResponseEntity<Page<MediaGetResource>> getAllMedia(
             @RequestParam(value = "search", required = false) String search,
             Pageable pageable);
-
-    @GetMapping("/{mediaId}/file")
-    ResponseEntity<Resource> getMediaFile(@PathVariable("mediaId") String mediaId);
 
     @DeleteMapping("/{mediaId}")
     ResponseEntity<Void> deleteMediaById(@PathVariable String mediaId);
