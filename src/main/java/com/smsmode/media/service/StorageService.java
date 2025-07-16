@@ -5,15 +5,18 @@ import java.io.InputStream;
 
 /**
  * Service interface for file storage operations in Media service.
- *
- * @author hamzahabchi (contact: hamza.habchi@messaging-technologies.com)
- * <p>Created 28 Apr 2025</p>
  */
 public interface StorageService {
 
+    /**
+     * Store a file at the specified path.
+     */
     String storeFile(String path, InputStream inputStream);
 
-    void deleteFile(String path);
+    /**
+     * Generate path for a media file.
+     */
+    String generatePath(MediaModel media, String customPath, boolean isRelative);
 
-    String generateMediaPath(MediaModel media);
+    void deleteFile(String path);
 }

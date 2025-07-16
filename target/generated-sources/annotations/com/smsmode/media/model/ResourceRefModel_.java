@@ -1,6 +1,5 @@
 package com.smsmode.media.model;
 
-import com.smsmode.media.enumeration.ServiceTypeEnum;
 import jakarta.annotation.Generated;
 import jakarta.persistence.metamodel.EntityType;
 import jakarta.persistence.metamodel.SingularAttribute;

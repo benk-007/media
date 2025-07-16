@@ -7,9 +7,9 @@ import lombok.Data;
 public class MediaGetResource {
     private String id;
     private String fileName;
-    private String contentType;
-    private Long fileSize;
-    private String resourceId;
-    private String serviceType;
+    private Long size;
+    private String type;
+    private String extension;
+    private String filePath;
     private AuditGetResource audit;
 }

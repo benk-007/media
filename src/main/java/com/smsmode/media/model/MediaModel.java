@@ -16,11 +16,15 @@ public class MediaModel extends AbstractBaseModel {
     @Column(nullable = false)
     private String fileName;
 
-    private String contentType;
+    @Column(nullable = false)
+    private Long size;
 
-    private Long fileSize;
+    @Column(nullable = false)
+    private String type;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "RESOURCE_REF_ID", nullable = false)
-    private ResourceRefModel resourceRef;
+    @Column(nullable = false)
+    private String extension;
+
+    @Column(nullable = false)
+    private String filePath;
 }

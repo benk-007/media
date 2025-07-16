@@ -1,27 +1,22 @@
 package com.smsmode.media.service.impl;
 
 import com.smsmode.media.dao.service.MediaDaoService;
-import com.smsmode.media.dao.service.ResourceRefDaoService;
 import com.smsmode.media.dao.specification.MediaSpecification;
-import com.smsmode.media.dao.specification.ResourceRefSpecification;
-import com.smsmode.media.enumeration.ServiceTypeEnum;
 import com.smsmode.media.exception.InternalServerException;
 import com.smsmode.media.exception.ResourceNotFoundException;
 import com.smsmode.media.exception.enumeration.InternalServerExceptionTitleEnum;
 import com.smsmode.media.exception.enumeration.ResourceNotFoundExceptionTitleEnum;
 import com.smsmode.media.mapper.MediaMapper;
 import com.smsmode.media.model.MediaModel;
-import com.smsmode.media.model.ResourceRefModel;
 import com.smsmode.media.resource.media.MediaGetResource;
-import com.smsmode.media.resource.media.MediaPatchResource;
 import com.smsmode.media.service.MediaService;
 import com.smsmode.media.service.StorageService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.io.FileUtils;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.InputStreamResource;
-import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -30,17 +25,18 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.util.ObjectUtils;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.core.io.Resource;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Implementation of MediaService.
- *
- * @author hamzahabchi (contact: hamza.habchi@messaging-technologies.com)
- * <p>Created 16 Jun 2025</p>
  */
 @Slf4j
 @Service
@@ -48,112 +44,70 @@ import java.net.URI;
 public class MediaServiceImpl implements MediaService {
 
     private final MediaDaoService mediaDaoService;
-    private final ResourceRefDaoService resourceRefDaoService;
     private final MediaMapper mediaMapper;
     private final StorageService storageService;
 
+    @Value("${file.upload.media}")
+    private String mediaUploadBasePath;
+
     @Override
     @Transactional
-    public ResponseEntity<MediaGetResource> uploadMedia(String serviceType, String entityId, MultipartFile file) {
-        try {
-            // 1. Valider le type de service
-            ServiceTypeEnum serviceTypeEnum = ServiceTypeEnum.valueOf(serviceType.toUpperCase());
+    public ResponseEntity<List<MediaGetResource>> uploadMedia(String filePath, MultipartFile[] files) {
 
-            // 2. Créer ou récupérer ResourceRef
-            ResourceRefModel resourceRef = getOrCreateResourceRef(entityId, serviceTypeEnum);
+        if (files == null || files.length == 0) {
+            throw new InternalServerException(
+                    InternalServerExceptionTitleEnum.FILE_PROCESSING,
+                    "No files provided for upload"
+            );
+        }
 
-            // 3. Créer MediaModel
-            MediaModel mediaModel = new MediaModel();
-            mediaModel.setFileName(file.getOriginalFilename());
-            mediaModel.setContentType(file.getContentType());
-            mediaModel.setFileSize(file.getSize());
-            mediaModel.setResourceRef(resourceRef);
+        List<MediaGetResource> uploadedMedia = new ArrayList<>();
 
-            mediaModel = mediaDaoService.save(mediaModel);
+        for (MultipartFile file : files) {
+            if (file != null && !file.isEmpty()) {
+                try {
+                    // 1. Créer MediaModel avec métadonnées extraites du fichier
+                    MediaModel mediaModel = createMediaModelFromFile(file);
 
-            // 4. Sauvegarder le fichier physique
-            String mediaPath = storageService.generateMediaPath(mediaModel);
-            String savedFileName = storageService.storeFile(mediaPath, file.getInputStream());
+                    // 2. Sauvegarder en base pour obtenir l'ID
+                    mediaModel = mediaDaoService.save(mediaModel);
 
-            if (ObjectUtils.isEmpty(savedFileName)) {
-                mediaDaoService.deleteBy(MediaSpecification.withIdEqual(mediaModel.getId()));
-                throw new InternalServerException(
-                        InternalServerExceptionTitleEnum.FILE_UPLOAD,
-                        "Failed to save media file: " + file.getOriginalFilename()
-                );
+                    // 2. Générer le chemin relatif pour stockage en BD
+                    String relativePath = storageService.generatePath(mediaModel, filePath, true);
+
+                    // 3. Mettre à jour le filePath dans le modèle
+                    mediaModel.setFilePath(relativePath);  // ← Stocker le relativePath
+                    mediaModel = mediaDaoService.save(mediaModel);
+
+                    // 4. Générer le chemin de stockage complet
+                    String fullStoragePath = storageService.generatePath(mediaModel, filePath, false);
+
+                    // 5. Sauvegarder le fichier physique
+                    String savedFileName = storageService.storeFile(fullStoragePath, file.getInputStream());
+
+                    if (ObjectUtils.isEmpty(savedFileName)) {
+                        // Rollback: supprimer l'enregistrement en cas d'échec
+                        mediaDaoService.deleteBy(MediaSpecification.withIdEqual(mediaModel.getId()));
+                        throw new InternalServerException(
+                                InternalServerExceptionTitleEnum.FILE_UPLOAD,
+                                "Failed to save media file: " + file.getOriginalFilename()
+                        );
+                    }
+
+                    // 6. Ajouter à la liste des médias créés
+                    uploadedMedia.add(mediaMapper.modelToGetResource(mediaModel));
+
+                } catch (IOException e) {
+                    log.error("Error processing file: {}", file.getOriginalFilename(), e);
+                    throw new InternalServerException(
+                            InternalServerExceptionTitleEnum.FILE_UPLOAD,
+                            "Failed to process file: " + file.getOriginalFilename()
+                    );
+                }
             }
-
-            return ResponseEntity.created(URI.create("")).body(mediaMapper.modelToGetResource(mediaModel));
-
-        } catch (IOException e) {
-            log.error("Error uploading media file", e);
-            throw new InternalServerException(
-                    InternalServerExceptionTitleEnum.FILE_UPLOAD,
-                    "Failed to process media file"
-            );
-        } catch (IllegalArgumentException e) {
-            log.error("Invalid service type: {}", serviceType);
-            throw new InternalServerException(
-                    InternalServerExceptionTitleEnum.FILE_PROCESSING,
-                    "Invalid service type: " + serviceType
-            );
-        }
-    }
-
-    @Override
-    public ResponseEntity<Page<MediaGetResource>> getMediaByResource(String serviceType, String entityId, String search, Pageable pageable) {
-        try {
-            ServiceTypeEnum serviceTypeEnum = ServiceTypeEnum.valueOf(serviceType.toUpperCase());
-
-            Specification<MediaModel> spec = MediaSpecification.withResourceIdAndServiceType(entityId, serviceTypeEnum);
-
-            if (search != null && !search.trim().isEmpty()) {
-                spec = spec.and(MediaSpecification.withFileNameContaining(search));
-            }
-
-            Page<MediaModel> mediaModels = mediaDaoService.findAllBy(spec, pageable);
-            return ResponseEntity.ok(mediaModels.map(mediaMapper::modelToGetResource));
-
-        } catch (IllegalArgumentException e) {
-            log.error("Invalid service type: {}", serviceType);
-            throw new InternalServerException(
-                    InternalServerExceptionTitleEnum.FILE_PROCESSING,
-                    "Invalid service type: " + serviceType
-            );
-        }
-    }
-
-    @Override
-    public ResponseEntity<Resource> downloadMedia(String mediaId) {
-        MediaModel media = mediaDaoService.findOneBy(MediaSpecification.withIdEqual(mediaId));
-
-        String mediaPath = storageService.generateMediaPath(media);
-        File file = new File(mediaPath);
-
-        if (!file.exists()) {
-            throw new ResourceNotFoundException(
-                    ResourceNotFoundExceptionTitleEnum.MEDIA_NOT_FOUND,
-                    "Media file not found on disk: " + mediaId
-            );
         }
 
-        try {
-            byte[] bytes = FileUtils.readFileToByteArray(file);
-            Resource resource = new InputStreamResource(new ByteArrayInputStream(bytes));
-
-            return ResponseEntity.ok()
-                    .header(HttpHeaders.CONTENT_TYPE, media.getContentType())
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + media.getFileName() + "\"")
-                    .header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, HttpHeaders.CONTENT_DISPOSITION)
-                    .body(resource);
-
-        } catch (IOException e) {
-            log.error("Error reading media file: {}", mediaPath, e);
-            throw new InternalServerException(
-                    InternalServerExceptionTitleEnum.FILE_PROCESSING,
-                    "Error reading media file"
-            );
-        }
+        return ResponseEntity.created(URI.create("")).body(uploadedMedia);
     }
 
     @Override
@@ -163,65 +117,102 @@ public class MediaServiceImpl implements MediaService {
     }
 
     @Override
-    public ResponseEntity<MediaGetResource> updateMedia(String mediaId, MediaPatchResource mediaPatchResource) {
-        MediaModel existingMedia = mediaDaoService.findOneBy(MediaSpecification.withIdEqual(mediaId));
-        MediaModel updatedMedia = mediaMapper.patchResourceToModel(mediaPatchResource, existingMedia);
-        updatedMedia = mediaDaoService.save(updatedMedia);
-        return ResponseEntity.ok(mediaMapper.modelToGetResource(updatedMedia));
+    public ResponseEntity<Page<MediaGetResource>> getAllMedia(String search, Pageable pageable) {
+        Specification<MediaModel> spec = Specification.where(null);
+
+        if (search != null && !search.trim().isEmpty()) {
+            spec = MediaSpecification.withFileNameContaining(search);
+        }
+
+        Page<MediaModel> mediaModels = mediaDaoService.findAllBy(spec, pageable);
+        return ResponseEntity.ok(mediaModels.map(mediaMapper::modelToGetResource));
     }
 
+    /**
+     * Crée un MediaModel à partir des métadonnées du fichier.
+     */
+    private MediaModel createMediaModelFromFile(MultipartFile file) {
+        MediaModel mediaModel = new MediaModel();
+
+        // Extraire les métadonnées du fichier
+        String originalFileName = file.getOriginalFilename();
+        mediaModel.setFileName(originalFileName);
+        mediaModel.setSize(file.getSize());
+        mediaModel.setType(file.getContentType());
+
+        // Extraire l'extension
+        String extension = "";
+        if (originalFileName != null && originalFileName.contains(".")) {
+            extension = originalFileName.substring(originalFileName.lastIndexOf("."));
+        }
+        mediaModel.setExtension(extension);
+
+        // Définir un filePath temporaire pour éviter la contrainte NOT NULL
+        mediaModel.setFilePath("temp");
+
+        return mediaModel;
+    }
+
+
     @Override
-    @Transactional
-    public ResponseEntity<Void> deleteMedia(String mediaId) {
+    public ResponseEntity<Resource> getMediaFile(String mediaId) {
         MediaModel media = mediaDaoService.findOneBy(MediaSpecification.withIdEqual(mediaId));
 
-        // Supprimer le fichier physique
-        String mediaPath = storageService.generateMediaPath(media);
-        storageService.deleteFile(mediaPath);
+        if (media == null || media.getFilePath() == null) {
+            throw new ResourceNotFoundException(
+                    ResourceNotFoundExceptionTitleEnum.MEDIA_NOT_FOUND,
+                    "No image found for media ID: " + mediaId);
+        }
 
-        // Supprimer l'enregistrement
-        mediaDaoService.deleteBy(MediaSpecification.withIdEqual(mediaId));
+        // Combine base path with relative file path stored in DB
+        String imagePath = mediaUploadBasePath + "/" + media.getFilePath();
+        File file = new File(imagePath);
 
-        return ResponseEntity.noContent().build();
+        if (file.exists()) {
+            log.debug("File exists: {}", imagePath);
+            Resource resource;
+            try {
+                byte[] bytes = FileUtils.readFileToByteArray(file);
+                resource = new InputStreamResource(new ByteArrayInputStream(bytes));
+            } catch (IOException e) {
+                log.debug("Failed to convert file to byte stream: {}", imagePath, e);
+                throw new InternalServerException(
+                        InternalServerExceptionTitleEnum.FILE_UPLOAD,
+                        "An error occurred while converting the file to a byte stream.");
+            }
+
+            String contentType;
+            try {
+                contentType = Files.probeContentType(file.toPath());
+            } catch (IOException e) {
+                contentType = "application/octet-stream";
+            }
+
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_TYPE, contentType)
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=" + media.getFileName())
+                    .header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, HttpHeaders.CONTENT_DISPOSITION)
+                    .body(resource);
+        } else {
+            throw new ResourceNotFoundException(
+                    ResourceNotFoundExceptionTitleEnum.MEDIA_NOT_FOUND,
+                    "Stored image file does not exist on disk for media ID: " + mediaId);
+        }
     }
 
     @Override
-    @Transactional
-    public ResponseEntity<Void> deleteMediaByResource(String serviceType, String entityId) {
-        try {
-            ServiceTypeEnum serviceTypeEnum = ServiceTypeEnum.valueOf(serviceType.toUpperCase());
-
-            Specification<MediaModel> spec = MediaSpecification.withResourceIdAndServiceType(entityId, serviceTypeEnum);
-            Page<MediaModel> mediaModels = mediaDaoService.findAllBy(spec, Pageable.unpaged());
-
-            for (MediaModel media : mediaModels) {
-                String mediaPath = storageService.generateMediaPath(media);
-                storageService.deleteFile(mediaPath);
-                mediaDaoService.deleteBy(MediaSpecification.withIdEqual(media.getId()));
-            }
-
+    public ResponseEntity<Void> removeById(String mediaId) {
+        if (mediaDaoService.existsBy(MediaSpecification.withIdEqual(mediaId))) {
+            MediaModel media = mediaDaoService.findOneBy(MediaSpecification.withIdEqual(mediaId));
+            String mediaPath = mediaUploadBasePath + "/" + media.getFilePath();
+            storageService.deleteFile(mediaPath);
+            mediaDaoService.deleteBy(MediaSpecification.withIdEqual(mediaId));
             return ResponseEntity.noContent().build();
-
-        } catch (IllegalArgumentException e) {
-            log.error("Invalid service type: {}", serviceType);
-            throw new InternalServerException(
-                    InternalServerExceptionTitleEnum.FILE_PROCESSING,
-                    "Invalid service type: " + serviceType
-            );
+        }else{
+            throw new ResourceNotFoundException(
+                    ResourceNotFoundExceptionTitleEnum.MEDIA_NOT_FOUND,
+                    "No image found with the specified criteria");
         }
     }
 
-    private ResourceRefModel getOrCreateResourceRef(String entityId, ServiceTypeEnum serviceType) {
-        Specification<ResourceRefModel> spec = ResourceRefSpecification.withResourceIdAndServiceType(entityId, serviceType);
-
-        try {
-            return resourceRefDaoService.findOneBy(spec);
-        } catch (ResourceNotFoundException e) {
-            // Créer nouveau ResourceRef si n'existe pas
-            ResourceRefModel newResourceRef = new ResourceRefModel();
-            newResourceRef.setResourceId(entityId);
-            newResourceRef.setServiceType(serviceType);
-            return resourceRefDaoService.save(newResourceRef);
-        }
-    }
 }
