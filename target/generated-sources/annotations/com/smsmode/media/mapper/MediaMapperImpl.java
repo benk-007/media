@@ -9,8 +9,8 @@ import org.springframework.stereotype.Component;
 
 @Generated(
     value = "org.mapstruct.ap.MappingProcessor",
-    date = "2025-07-15T14:54:12+0100",
-    comments = "version: 1.6.2, compiler: javac, environment: Java 21.0.6 (Amazon.com Inc.)"
+    date = "2025-07-16T21:29:03+0100",
+    comments = "version: 1.6.2, compiler: javac, environment: Java 21.0.4 (Azul Systems, Inc.)"
 )
 @Component
 public class MediaMapperImpl extends MediaMapper {
